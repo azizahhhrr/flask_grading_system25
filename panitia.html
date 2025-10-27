@@ -1,0 +1,198 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="UTF-8">
+<title>Committee Assessment - English Camp</title>
+<link rel="stylesheet" href="{{ url_for('static', filename='style.css') }}">
+<style>
+    body { font-family: Arial, sans-serif; background-color: #BFF3FF; margin:0; padding:0; }
+    .container { width: 90%; max-width: 1000px; margin: 20px auto; }
+    h2 { text-align: center; color: #38652E; }
+    .selection { display: flex; justify-content: center; gap: 15px; margin-bottom: 20px; }
+    select { padding: 10px; border-radius: 8px; border: 1px solid #ccc; font-size: 14px; }
+    table { width: 100%; border-collapse: collapse; margin-bottom: 20px; }
+    th, td { border: 1px solid #645033; padding: 8px; text-align: center; }
+    th { background-color: #DE80FF; color: #fff; }
+    input.score { width: 60px; text-align: center; }
+    button.arrow { width: 25px; height: 25px; margin: 0 2px; background-color: #38652E; color: #fff; border: none; border-radius: 4px; cursor: pointer; }
+    .card { display: none; text-align: center; padding: 10px; background-color: #DE80FF; color: white; margin-bottom: 15px; border-radius: 8px; }
+    button.submit-btn { padding: 10px 20px; background-color: #645033; color: #fff; border: none; border-radius: 8px; cursor: pointer; font-size: 16px; }
+</style>
+</head>
+<body>
+<div class="container">
+    <h2>Committee Assessment</h2>
+
+    <div class="selection">
+        <select id="classSelect" onchange="updateNames()">
+            <option value="" disabled selected>Select Class</option>
+            {% for class_name in students.keys() %}
+                <option value="{{ class_name }}">{{ class_name }}</option>
+            {% endfor %}
+        </select>
+
+        <select id="groupSelect" onchange="updateNames()">
+            <option value="" disabled selected>Select Group</option>
+            {% for i in range(1,9) %}
+                <option value="{{ i }}">{{ i }}</option>
+            {% endfor %}
+        </select>
+    </div>
+
+    <form id="scoreForm">
+        <table>
+            <thead>
+            <tr>
+                <th>Student Name</th>
+                <th>Score</th>
+                <th>Remaining Score</th>
+            </tr>
+            </thead>
+            <tbody id="studentsBody"></tbody>
+        </table>
+
+        <div class="card" id="successCard">Answer has been saved</div>
+        <button type="submit" class="submit-btn">Submit</button>
+    </form>
+</div>
+
+<script>
+document.addEventListener('DOMContentLoaded', function() {
+    const studentsData = {{ students|tojson }};
+    let currentScores = {};
+
+    // SSE listener untuk realtime update
+    const evtSource = new EventSource("/stream_panitia");
+    evtSource.onmessage = function(event){
+        const data = JSON.parse(event.data);
+        if(data.type==="panitia"){
+            currentScores = data.scores;
+            updateNames(); // refresh tabel
+        }
+    };
+
+    function updateNames() {
+        const classSelect = document.getElementById('classSelect');
+        const groupSelect = document.getElementById('groupSelect');
+        const tbody = document.getElementById('studentsBody');
+        tbody.innerHTML = '';
+
+        const selectedClass = classSelect.value;
+        const selectedGroup = groupSelect.value;
+        if(!selectedClass || !selectedGroup) return;
+
+        const students = studentsData[selectedClass][selectedGroup];
+        students.forEach((name, idx) => {
+            if(!(name in currentScores)) currentScores[name] = 100;
+
+            const row = document.createElement('tr');
+
+            const nameTd = document.createElement('td');
+            nameTd.innerText = name;
+            row.appendChild(nameTd);
+
+            const scoreTd = document.createElement('td');
+            const minusBtn = document.createElement('button');
+            minusBtn.innerText = '-';
+            minusBtn.type = 'button';
+            minusBtn.className = 'arrow';
+            minusBtn.onclick = () => adjustScore(idx, -1);
+
+            const plusBtn = document.createElement('button');
+            plusBtn.innerText = '+';
+            plusBtn.type = 'button';
+            plusBtn.className = 'arrow';
+            plusBtn.onclick = () => adjustScore(idx, 1);
+
+            const input = document.createElement('input');
+            input.type = 'number';
+            input.className = 'score';
+            input.value = currentScores[name];
+            input.min = 0;
+            input.max = 100;
+            input.onchange = () => {
+                let val = parseInt(input.value);
+                if(isNaN(val)) val = 0;
+                if(val>100) val=100; if(val<0) val=0;
+                currentScores[name] = val;
+                updateRemaining(idx, val);
+            }
+
+            scoreTd.appendChild(minusBtn);
+            scoreTd.appendChild(input);
+            scoreTd.appendChild(plusBtn);
+            row.appendChild(scoreTd);
+
+            const totalTd = document.createElement('td');
+            totalTd.innerText = currentScores[name];
+            row.appendChild(totalTd);
+
+            tbody.appendChild(row);
+        });
+    }
+
+    function adjustScore(idx, delta) {
+        const classSelect = document.getElementById('classSelect').value;
+        const groupSelect = document.getElementById('groupSelect').value;
+        const name = studentsData[classSelect][groupSelect][idx];
+
+        let newScore = (currentScores[name] || 100) + delta;
+        if(newScore>100) newScore=100;
+        if(newScore<0) newScore=0;
+        currentScores[name] = newScore;
+
+        const tbody = document.getElementById('studentsBody');
+        const row = tbody.rows[idx];
+        row.cells[1].querySelector('input').value = newScore;
+        row.cells[2].innerText = newScore;
+    }
+
+    function updateRemaining(idx, value){
+        const tbody = document.getElementById('studentsBody');
+        tbody.rows[idx].cells[2].innerText = value;
+    }
+
+    document.getElementById('scoreForm').onsubmit = function(e){
+        e.preventDefault();
+        const classSelect = document.getElementById('classSelect').value;
+        const groupSelect = document.getElementById('groupSelect').value;
+        const tbody = document.getElementById('studentsBody');
+
+        if(!classSelect || !groupSelect) {
+            alert("Please select Class and Group first!");
+            return;
+        }
+
+        let dataToSend = {};
+        for(let i=0;i<tbody.rows.length;i++){
+            const name = tbody.rows[i].cells[0].innerText;
+            const score = parseInt(tbody.rows[i].cells[1].querySelector('input').value) || 0;
+            const key = `${classSelect}-${groupSelect}-${name}`;
+            dataToSend[key] = score;
+        }
+
+        fetch("/submit_scores", {
+            method:"POST",
+            headers: {"Content-Type":"application/json"},
+            body: JSON.stringify(dataToSend)
+        })
+        .then(res => res.json())
+        .then(res => {
+            if(res.status==="success"){
+                document.getElementById('successCard').style.display='block';
+                setTimeout(()=>window.location.href='/',5000);
+            } else {
+                alert("Submission failed!");
+            }
+        })
+        .catch(err => {
+            console.error("Error submitting scores:", err);
+            alert("Failed to submit scores. Check console!");
+        });
+    };
+
+    window.updateNames = updateNames;
+});
+</script>
+</body>
+</html>

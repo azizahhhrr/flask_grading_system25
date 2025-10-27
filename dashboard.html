@@ -1,0 +1,52 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+    <meta charset="UTF-8">
+    <title>Dashboard - English Camp Assessment System 2025</title>
+    <link rel="stylesheet" href="{{ url_for('static', filename='style.css') }}">
+</head>
+<body>
+    <div class="dashboard-card">
+        <h2>Welcome, {{ role|capitalize }}</h2>
+
+        <h3>Select Class and Group:</h3>
+        <form id="select-form" action="" method="GET">
+            <label for="class">Class:</label>
+            <select id="class" name="class">
+                <option value="A">A</option>
+                <option value="B">B</option>
+                <option value="C">C</option>
+                <option value="D">D</option>
+                <option value="E">E</option>
+                <option value="F">F</option>
+            </select>
+
+            <label for="group">Group:</label>
+            <select id="group" name="group">
+                <option value="1">1</option>
+                <option value="2">2</option>
+                <option value="3">3</option>
+                <option value="4">4</option>
+                <option value="5">5</option>
+                <option value="6">6</option>
+                <option value="7">7</option>
+                <option value="8">8</option>
+            </select>
+
+            <button type="button" onclick="loadStudents()">Show Students</button>
+        </form>
+
+        <div id="students-list"></div>
+
+        <a href="{{ url_for('logout') }}">Logout</a>
+    </div>
+
+    <script>
+        function loadStudents() {
+            const className = document.getElementById('class').value;
+            const group = document.getElementById('group').value;
+            window.location.href = `/get_students/${className}/${group}`;
+        }
+    </script>
+</body>
+</html>

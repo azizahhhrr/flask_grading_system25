@@ -1,0 +1,74 @@
+/* Background gradasi + wallpaper */
+body {
+    margin: 0;
+    font-family: Arial, sans-serif;
+    background: linear-gradient(to bottom, #BFF3FF, #DE80FF), 
+                url("/static/background.png") no-repeat center center fixed;
+    background-size: cover;
+    height: 100vh;
+    display: flex;
+    justify-content: center;
+    align-items: center;
+}
+
+/* Container login */
+.login-container {
+    background-color: rgba(255, 255, 255, 0.9);
+    padding: 40px 30px;
+    border-radius: 20px;
+    text-align: center;
+    width: 350px;
+    box-shadow: 0 4px 10px rgba(0,0,0,0.2);
+}
+
+/* Header */
+h1 {
+    font-size: 18px;
+    color: #38652E;
+    margin-bottom: 25px;
+}
+
+/* Form */
+form {
+    display: flex;
+    flex-direction: column;
+    gap: 15px;
+}
+
+/* Labels */
+label {
+    text-align: left;
+    font-weight: bold;
+    color: #645033;
+}
+
+/* Inputs */
+input, select {
+    padding: 10px;
+    border-radius: 10px;
+    border: 1px solid #645033;
+    font-size: 14px;
+}
+
+/* Button */
+button {
+    padding: 10px;
+    border: none;
+    border-radius: 10px;
+    background-color: #38652E;
+    color: white;
+    font-weight: bold;
+    cursor: pointer;
+    transition: background 0.3s;
+}
+
+button:hover {
+    background-color: #2E4E25;
+}
+
+/* Loading */
+.loading {
+    margin-top: 20px;
+    color: #38652E;
+    font-weight: bold;
+}

@@ -1,0 +1,195 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+    <meta charset="UTF-8">
+    <title>Admin Dashboard - English Camp</title>
+    <link rel="stylesheet" href="{{ url_for('static', filename='style.css') }}">
+    <style>
+        body {
+            font-family: Arial, sans-serif;
+            background-color: #BFF3FF;
+            margin: 0;
+            padding: 0;
+        }
+        .container {
+            width: 90%;
+            max-width: 800px;
+            margin: 30px auto;
+            animation: fadeIn 0.6s ease-in;
+        }
+        @keyframes fadeIn {
+            from {opacity: 0; transform: translateY(10px);}
+            to {opacity: 1; transform: translateY(0);}
+        }
+        h2 {
+            text-align: center;
+            color: #38652E;
+        }
+        .section {
+            margin-bottom: 25px;
+        }
+        select, input[type="text"] {
+            padding: 8px;
+            margin-right: 10px;
+            border-radius: 6px;
+            border: 1px solid #ccc;
+        }
+        button {
+            padding: 8px 15px;
+            border: none;
+            border-radius: 6px;
+            cursor: pointer;
+            transition: all 0.3s ease;
+        }
+        button:hover {
+            opacity: 0.9;
+        }
+        /* ✅ Warna tombol Access dinamis */
+        .lock-btn.locked {
+            background-color: #C0392B; /* merah */
+            color: #fff;
+        }
+        .lock-btn.unlocked {
+            background-color: #27AE60; /* hijau */
+            color: #fff;
+        }
+        .card {
+            display: none;
+            text-align: center;
+            padding: 10px;
+            background-color: #DE80FF;
+            color: white;
+            margin-bottom: 15px;
+            border-radius: 8px;
+            animation: fadeIn 0.5s ease-in;
+        }
+    </style>
+
+    <script>
+        let studentsData = {{ students|tojson }};
+        let isLocked = {{ 'true' if locked else 'false' }};
+        let currentClass = "";
+        let currentGroup = "";
+
+        function updateDropdowns() {
+            const classSelect = document.getElementById('classSelect');
+            const groupSelect = document.getElementById('groupSelect');
+            currentClass = classSelect.value;
+            currentGroup = groupSelect.value;
+
+            const profilesDiv = document.getElementById('profilesDiv');
+            profilesDiv.innerHTML = '';
+            if (currentClass && currentGroup) {
+                const students = studentsData[currentClass][currentGroup];
+                students.forEach((name, idx) => {
+                    const input = document.createElement('input');
+                    input.type = 'text';
+                    input.value = name;
+                    input.id = `student_${idx}`;
+                    profilesDiv.appendChild(input);
+                });
+
+                const addBtn = document.createElement('button');
+                addBtn.innerText = 'Add Student';
+                addBtn.type = 'button';
+                addBtn.onclick = addStudent;
+                profilesDiv.appendChild(addBtn);
+            }
+        }
+
+        function addStudent() {
+            const profilesDiv = document.getElementById('profilesDiv');
+            const newIdx = profilesDiv.querySelectorAll('input').length;
+            const input = document.createElement('input');
+            input.type = 'text';
+            input.placeholder = 'New Student';
+            input.id = `student_${newIdx}`;
+            profilesDiv.insertBefore(input, profilesDiv.lastElementChild);
+        }
+
+        function submitSettings() {
+            const card = document.getElementById('successCard');
+            card.style.display = 'block';
+            setTimeout(() => {
+                window.location.href = '/';
+            }, 5000);
+        }
+
+        // ✅ Toggle Access System (Lock/Unlock)
+        function toggleAccess(btn) {
+            fetch('/toggle_lock', { method: 'POST' })
+            .then(res => res.json())
+            .then(data => {
+                isLocked = data.locked;
+                updateLockButton(btn);
+                alert(isLocked ? '🔒 Access locked successfully' : '🔓 Access unlocked successfully');
+            })
+            .catch(err => {
+                console.error(err);
+                alert('Error connecting to server');
+            });
+        }
+
+        // ✅ Update tampilan tombol sesuai status
+        function updateLockButton(btn) {
+            if (isLocked) {
+                btn.innerText = "Unlock Access";
+                btn.classList.remove('unlocked');
+                btn.classList.add('locked');
+            } else {
+                btn.innerText = "Lock Access";
+                btn.classList.remove('locked');
+                btn.classList.add('unlocked');
+            }
+        }
+
+        window.addEventListener("DOMContentLoaded", () => {
+            const lockBtn = document.getElementById("lockBtn");
+            updateLockButton(lockBtn);
+        });
+    </script>
+</head>
+
+<body>
+    <div class="container">
+        <h2>Admin Dashboard</h2>
+
+        <!-- Profiles Section -->
+        <div class="section">
+            <h3>Profiles</h3>
+            <select id="classSelect" onchange="updateDropdowns()">
+                <option value="" disabled selected>Select Class</option>
+                {% for class_name in students.keys() %}
+                    <option value="{{ class_name }}">{{ class_name }}</option>
+                {% endfor %}
+            </select>
+
+            <select id="groupSelect" onchange="updateDropdowns()">
+                <option value="" disabled selected>Select Group</option>
+                {% for i in range(1,9) %}
+                    <option value="{{ i }}">{{ i }}</option>
+                {% endfor %}
+            </select>
+
+            <div id="profilesDiv" style="margin-top:10px;"></div>
+        </div>
+
+        <!-- Data Section -->
+        <div class="section">
+            <h3>Data</h3>
+            <button onclick="window.location.href='/download_dosen'">Download Lecture Data</button>
+            <button onclick="window.location.href='/download_panitia'">Download Committee Data</button>
+            <button onclick="window.location.href='/reset_data'">Reset Data</button>
+        </div>
+
+        <!-- Access Section -->
+        <div class="section">
+            <h3>Access</h3>
+            <button id="lockBtn" class="lock-btn" onclick="toggleAccess(this)">Lock Access</button>
+        </div>
+
+        <div class="card" id="successCard">Settings have been saved</div>
+        <button onclick="submitSettings()">Save Settings</button>
+    </div>
+</body>
+</html>

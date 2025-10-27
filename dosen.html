@@ -1,0 +1,199 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="UTF-8">
+<title>Dosen Assessment - English Camp</title>
+<link rel="stylesheet" href="{{ url_for('static', filename='style.css') }}">
+<style>
+    body { font-family: Arial, sans-serif; background-color: #BFF3FF; margin:0; padding:0;}
+    .container { width:90%; max-width:1000px; margin:20px auto;}
+    h2 { text-align:center; color:#38652E; }
+    .selection { display:flex; justify-content:center; gap:15px; margin-bottom:20px; }
+    select { padding:10px; border-radius:8px; border:1px solid #ccc; font-size:14px; }
+    table { width:100%; border-collapse:collapse; margin-bottom:20px;}
+    th, td { border:1px solid #645033; padding:8px; text-align:center; }
+    th { background-color:#DE80FF; color:#fff;}
+    input.score { width:60px; text-align:center; -moz-appearance: textfield;}
+    input.score::-webkit-outer-spin-button,
+    input.score::-webkit-inner-spin-button { -webkit-appearance: none; margin:0;}
+    button.arrow { width:25px; height:25px; margin:0 2px; background-color:#38652E; color:#fff; border:none; border-radius:4px; cursor:pointer;}
+    textarea.comment { width:100%; height:60px; border-radius:8px; padding:5px; border:1px solid #ccc;}
+    button.submit-btn { padding:10px 20px; background-color:#645033; color:#fff; border:none; border-radius:8px; cursor:pointer; font-size:16px;}
+    .card { display:none; text-align:center; padding:10px; background-color:#DE80FF; color:white; margin-bottom:15px; border-radius:8px;}
+</style>
+</head>
+<body>
+<div class="container">
+    <h2>Dosen Assessment</h2>
+    <form id="scoreForm">
+        <div class="selection">
+            <select id="typeSelect">
+                <option value="" disabled selected>Select Type</option>
+                <option value="english">English</option>
+                <option value="entrepreneurship">Entrepreneurship</option>
+                <option value="business">Business</option>
+            </select>
+            <select id="classSelect" onchange="updateNames()">
+                <option value="" disabled selected>Select Class</option>
+                {% for class_name in students.keys() %}
+                    <option value="{{ class_name }}">{{ class_name }}</option>
+                {% endfor %}
+            </select>
+            <select id="groupSelect" onchange="updateNames()">
+                <option value="" disabled selected>Select Group</option>
+                {% for i in range(1,9) %}
+                    <option value="{{ i }}">{{ i }}</option>
+                {% endfor %}
+            </select>
+        </div>
+
+        <table>
+            <thead>
+                <tr>
+                    <th>Student Name</th>
+                    <th>Score</th>
+                    <th>Total Score</th>
+                </tr>
+            </thead>
+            <tbody id="studentsBody"></tbody>
+        </table>
+
+        <h3>Group Notes</h3>
+        <textarea class="comment" placeholder="Enter group notes here..."></textarea>
+
+        <div class="card" id="successCard">Answer has been saved</div>
+        <button type="submit" class="submit-btn">Submit</button>
+    </form>
+</div>
+
+<script>
+let studentsData = {{ students|tojson }};
+let currentScores = {}; // nilai input dosen ini
+let totalScores = {};   // akumulasi semua tipe dosen
+
+function sanitizeName(name){
+    return name.replace(/\s+/g,'_').replace(/[^a-zA-Z0-9_]/g,'');
+}
+
+// SSE listener untuk update realtime
+const evtSource = new EventSource("/stream_dosen");
+evtSource.onmessage = function(event){
+    const data = JSON.parse(event.data);
+    if(data.type==="dosen"){
+        totalScores = data.scores || {};
+        const tbody = document.getElementById('studentsBody');
+        for(let i=0; i<tbody.rows.length; i++){
+            const name = tbody.rows[i].cells[0].innerText.trim();
+            tbody.rows[i].cells[2].innerText = totalScores[name] || 0;
+        }
+    }
+};
+
+function updateNames() {
+    const classSelect = document.getElementById('classSelect');
+    const groupSelect = document.getElementById('groupSelect');
+    const tbody = document.getElementById('studentsBody');
+    tbody.innerHTML = '';
+
+    const selectedClass = classSelect.value;
+    const selectedGroup = groupSelect.value;
+    if(selectedClass && selectedGroup){
+        const students = studentsData[selectedClass][selectedGroup];
+        students.forEach((name,index)=>{
+            const row = document.createElement('tr');
+
+            const nameTd = document.createElement('td');
+            nameTd.innerText = name;
+            row.appendChild(nameTd);
+
+            const scoreTd = document.createElement('td');
+
+            const minusBtn = document.createElement('button');
+            minusBtn.type='button';
+            minusBtn.className='arrow';
+            minusBtn.innerText='-';
+            minusBtn.onclick=()=>adjustScore(index,-1);
+
+            const plusBtn = document.createElement('button');
+            plusBtn.type='button';
+            plusBtn.className='arrow';
+            plusBtn.innerText='+';
+            plusBtn.onclick=()=>adjustScore(index,1);
+
+            const input = document.createElement('input');
+            input.type='number';
+            input.className='score';
+            input.value=currentScores[name] || '';
+            input.min=0;
+            input.max=100;
+            input.name='score_'+sanitizeName(name);
+            input.oninput = () => {
+                currentScores[name] = parseInt(input.value)||0;
+                // update total di kanan (realtime dari totalScores)
+                const total = totalScores[name] || 0;
+                row.cells[2].innerText = total;
+            };
+
+            scoreTd.appendChild(minusBtn);
+            scoreTd.appendChild(input);
+            scoreTd.appendChild(plusBtn);
+            row.appendChild(scoreTd);
+
+            const totalTd = document.createElement('td');
+            totalTd.innerText = totalScores[name] || 0;
+            row.appendChild(totalTd);
+
+            tbody.appendChild(row);
+        });
+    }
+}
+
+function adjustScore(index,delta){
+    const classSelect = document.getElementById('classSelect');
+    const groupSelect = document.getElementById('groupSelect');
+    const name = studentsData[classSelect.value][groupSelect.value][index];
+    currentScores[name] = (currentScores[name]||0)+delta;
+    if(currentScores[name]<0) currentScores[name]=0;
+    if(currentScores[name]>100) currentScores[name]=100;
+    // update kolom total score tetap dari totalScores
+    const tbody = document.getElementById('studentsBody');
+    tbody.rows[index].cells[1].querySelector('input').value = currentScores[name];
+    tbody.rows[index].cells[2].innerText = totalScores[name] || 0;
+}
+
+// submit realtime ke server
+document.getElementById('scoreForm').addEventListener('submit', function(e){
+    e.preventDefault();
+    const scoresPayload = {};
+    for(let name in currentScores){
+        scoresPayload["score_"+sanitizeName(name)] = currentScores[name];
+    }
+    const typeSelect = document.getElementById('typeSelect');
+    scoresPayload["type"] = (typeSelect && typeSelect.value) ? typeSelect.value : "unknown";
+// ✅ kirim class, group, dan notes ke server
+scoresPayload["class"] = document.getElementById('classSelect').value;
+scoresPayload["group"] = document.getElementById('groupSelect').value;
+scoresPayload["notes"] = document.querySelector('.comment').value;
+
+    fetch("/submit_scores_dosen", {
+        method:"POST",
+        headers:{ "Content-Type":"application/json" },
+        body:JSON.stringify(scoresPayload)
+    })
+    .then(res=>res.json())
+    .then(result=>{
+        if(result.status==="success"){
+            const card = document.getElementById('successCard');
+            card.style.display='block';
+            card.textContent="Answer has been saved";
+            setTimeout(()=>{ card.textContent="Logging out..."; },3000);
+            setTimeout(()=>window.location.href="/",5000);
+        } else {
+            alert("Failed to save scores!");
+        }
+    })
+    .catch(()=>alert("Failed to submit scores. Check console!"));
+});
+</script>
+</body>
+</html>
